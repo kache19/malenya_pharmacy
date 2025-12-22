@@ -115,16 +115,21 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
 
   // Load staff data from API
   const loadStaffData = async () => {
+    console.log('loadStaffData called');
     setIsLoading(true);
     try {
+      console.log('Calling api.getStaff');
       const staffData = await api.getStaff();
+      console.log('api.getStaff succeeded, data length:', staffData?.length);
       setStaffList(staffData || []);
     } catch (error) {
       console.error('Failed to load staff data:', error);
+      console.log('api.getStaff failed, falling back to prop data');
       // Keep prop data as fallback
       setStaffList(propStaffList);
     } finally {
       setIsLoading(false);
+      console.log('loadStaffData finished');
     }
   };
 
@@ -205,16 +210,20 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
   }, [staffList, searchTerm, roleFilter, statusFilter, branchFilter, dateRangeFilter, sortBy, sortOrder, isHeadOffice, currentBranchId]);
 
   const handleAddStaff = async () => {
+    console.log('handleAddStaff called');
     if(!newStaff.name || !newStaff.email || !newStaff.username || !newStaff.password) {
+        console.log('Validation failed: missing fields');
         showError('Missing Information', 'Please fill in all required fields.');
         return;
     }
 
     if(newStaff.password!.length < 6) {
+        console.log('Validation failed: password too short');
         showError('Invalid Password', 'Password must be at least 6 characters long.');
         return;
     }
 
+    console.log('Validation passed, preparing staffData');
     try {
       const staffData: Partial<StaffType> = {
         id: `ST-${Date.now()}`,
@@ -228,7 +237,9 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
         password: newStaff.password!
       };
 
+      console.log('Calling api.createStaff with data:', staffData);
       const createdStaff = await api.createStaff(staffData);
+      console.log('api.createStaff succeeded:', createdStaff);
 
       if (onAddStaff) {
         onAddStaff(createdStaff);
@@ -238,7 +249,9 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
       setShowAddModal(false);
 
       // Refresh the staff list to ensure it reflects the latest data
+      console.log('Calling loadStaffData');
       await loadStaffData();
+      console.log('loadStaffData completed');
       setNewStaff({
         name: '',
         role: UserRole.DISPENSER,
@@ -251,6 +264,7 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
       });
     } catch (error) {
       console.error('Failed to create staff:', error);
+      console.log('API call failed, showing error notification');
       showError('Failed to Add Staff', 'There was an error saving the staff member to the database. Please try again.');
     }
   };
@@ -946,26 +960,19 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
-                    <div className="relative">
-                        <Mail size={16} className="absolute left-3 top-3 text-slate-400" />
-                        <input
-                            type="email"
-                            className={`w-full pl-9 p-2 border rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none ${
-                              newStaff.email && checkEmailDuplicate(newStaff.email) ? 'border-rose-300 bg-rose-50' : 'border-slate-300'
-                            }`}
-                            placeholder="employee@pms.co.tz"
-                            value={newStaff.email}
-                            onChange={(e) => setNewStaff({...newStaff, email: e.target.value})}
-                        />
-                    </div>
-                    {newStaff.email && checkEmailDuplicate(newStaff.email) && (
-                      <p className="text-xs text-rose-600 mt-1 flex items-center gap-1">
-                        <XCircle size={12} /> This email address is already registered
-                      </p>
-                    )}
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+                  <div className="relative">
+                      <Mail size={16} className="absolute left-3 top-3 text-slate-400" />
+                      <input
+                          type="email"
+                          className="w-full pl-9 p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                          placeholder="employee@pms.co.tz"
+                          value={newStaff.email}
+                          onChange={(e) => setNewStaff({...newStaff, email: e.target.value})}
+                      />
                   </div>
+                </div>
 
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
@@ -993,17 +1000,10 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
                                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Username</label>
                                <input
                                  type="text"
-                                 className={`w-full p-2 border rounded-lg text-sm bg-white ${
-                                   newStaff.username && checkUsernameDuplicate(newStaff.username) ? 'border-rose-300 bg-rose-50' : 'border-slate-300'
-                                 }`}
+                                 className="w-full p-2 border border-slate-300 rounded-lg text-sm bg-white"
                                  value={newStaff.username}
                                  onChange={(e) => setNewStaff({...newStaff, username: e.target.value})}
                                />
-                               {newStaff.username && checkUsernameDuplicate(newStaff.username) && (
-                                 <p className="text-xs text-rose-600 mt-1 flex items-center gap-1">
-                                   <XCircle size={12} /> This username is already taken
-                                 </p>
-                               )}
                           </div>
                           <div>
                                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Password</label>
