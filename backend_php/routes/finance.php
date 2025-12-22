@@ -101,7 +101,7 @@ function createInvoice() {
     global $pdo;
 
     try {
-        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'CASHIER']);
+        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'DISPENSER']);
         $input = json_decode(file_get_contents('php://input'), true);
 
         $id = $input['id'] ?? '';
@@ -239,7 +239,7 @@ function createExpense() {
         // Get the inserted expense ID
         $expenseId = $pdo->lastInsertId();
 
-        echo json_encode(['id' => $expenseId, 'message' => 'Expense created successfully']);
+        echo json_encode(['id' => $expenseId]);
     } catch (Exception $e) {
         error_log('Failed to create expense: ' . $e->getMessage());
         http_response_code(500);

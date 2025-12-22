@@ -59,7 +59,7 @@ function getProduct($id) {
     global $pdo;
 
     try {
-        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'INVENTORY_CONTROLLER', 'PHARMACIST', 'CASHIER']);
+        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'INVENTORY_CONTROLLER', 'PHARMACIST', 'DISPENSER', 'STOREKEEPER']);
         $stmt = $pdo->prepare('SELECT * FROM products WHERE id = ?');
         $stmt->execute([$id]);
         $product = $stmt->fetch();
@@ -102,7 +102,7 @@ function createProduct() {
         $stmt->execute([$id]);
         $product = $stmt->fetch();
 
-        echo json_encode(['message' => 'Product created', 'product' => $product]);
+        echo json_encode($product);
     } catch (Exception $e) {
         error_log('Create product error: ' . $e->getMessage());
         http_response_code(500);
@@ -263,7 +263,7 @@ function updateProduct($id) {
             return;
         }
 
-        echo json_encode(['message' => 'Product updated', 'product' => $product]);
+        echo json_encode($product);
     } catch (Exception $e) {
         error_log('Update product error: ' . $e->getMessage());
         http_response_code(500);

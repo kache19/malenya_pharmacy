@@ -12,7 +12,11 @@ switch ($method) {
         getSettings();
         break;
     case 'POST':
-        createSetting();
+        if (isset($_GET['action']) && $_GET['action'] === 'upload-logo') {
+            uploadLogo();
+        } else {
+            createSetting();
+        }
         break;
     case 'PUT':
         if ($id) {
@@ -28,7 +32,7 @@ function getSettings() {
     global $pdo;
 
     try {
-        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'AUDITOR']);
+        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT']);
         $stmt = $pdo->query('SELECT * FROM system_settings ORDER BY category, setting_key');
         $settings = $stmt->fetchAll();
 
@@ -74,7 +78,7 @@ function createSetting() {
         $stmt->execute([$id]);
         $setting = $stmt->fetch();
 
-        echo json_encode(['message' => 'Setting created successfully', 'setting' => $setting]);
+        echo json_encode($setting);
     } catch (Exception $e) {
         error_log('Create setting error: ' . $e->getMessage());
         if ($e->getCode() == 23000) { // Duplicate entry
@@ -94,7 +98,7 @@ function updateSetting($id) {
         authorizeRoles(['SUPER_ADMIN']);
         $input = json_decode(file_get_contents('php://input'), true);
 
-        $settingValue = $input['settingValue'] ?? '';
+        $settingValue = $input['settingValue'] ?? $input['value'] ?? '';
 
         $stmt = $pdo->prepare('UPDATE system_settings SET setting_value = ?, updated_at = NOW() WHERE id = ?');
         $stmt->execute([$settingValue, $id]);
@@ -110,9 +114,73 @@ function updateSetting($id) {
         $stmt->execute([$id]);
         $setting = $stmt->fetch();
 
-        echo json_encode(['message' => 'Setting updated successfully', 'setting' => $setting]);
+        echo json_encode($setting);
     } catch (Exception $e) {
         error_log('Update setting error: ' . $e->getMessage());
+        http_response_code(500);
+        echo json_encode(['error' => $e->getMessage()]);
+    }
+}
+
+function uploadLogo() {
+    try {
+        authorizeRoles(['SUPER_ADMIN']);
+
+        if (!isset($_FILES['logo']) || $_FILES['logo']['error'] !== UPLOAD_ERR_OK) {
+            http_response_code(400);
+            echo json_encode(['error' => 'No logo file uploaded or upload error']);
+            return;
+        }
+
+        $file = $_FILES['logo'];
+
+        // Validate file type
+        $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+        if (!in_array($file['type'], $allowedTypes)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed.']);
+            return;
+        }
+
+        // Validate file size (2MB max)
+        if ($file['size'] > 2 * 1024 * 1024) {
+            http_response_code(400);
+            echo json_encode(['error' => 'File too large. Maximum size is 2MB.']);
+            return;
+        }
+
+        // Generate unique filename
+        $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
+        $filename = 'logo_' . time() . '_' . uniqid() . '.' . $extension;
+        $uploadPath = __DIR__ . '/../uploads/logos/' . $filename;
+
+        // Ensure upload directory exists
+        $uploadDir = dirname($uploadPath);
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+
+        // Move uploaded file
+        if (!move_uploaded_file($file['tmp_name'], $uploadPath)) {
+            http_response_code(500);
+            echo json_encode(['error' => 'Failed to save uploaded file']);
+            return;
+        }
+
+        // Return the full URL for frontend use
+        $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $fullUrl = $protocol . '://' . $host . '/backend_php/uploads/logos/' . $filename;
+        $relativePath = '/backend_php/uploads/logos/' . $filename;
+
+        echo json_encode([
+            'message' => 'Logo uploaded successfully',
+            'path' => $fullUrl,
+            'relativePath' => $relativePath
+        ]);
+
+    } catch (Exception $e) {
+        error_log('Upload logo error: ' . $e->getMessage());
         http_response_code(500);
         echo json_encode(['error' => $e->getMessage()]);
     }

@@ -52,7 +52,7 @@ function getStaff($id) {
     global $pdo;
 
     try {
-        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'AUDITOR']);
+        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT']);
         $stmt = $pdo->prepare('SELECT * FROM staff WHERE id = ?');
         $stmt->execute([$id]);
         $staff = $stmt->fetch();
@@ -114,7 +114,7 @@ function createStaff() {
         $staff = $stmt->fetch();
 
         error_log('Staff creation completed');
-        echo json_encode(['message' => 'Staff created successfully', 'staff' => $staff]);
+        echo json_encode($staff);
     } catch (Exception $e) {
         error_log('Create staff error: ' . $e->getMessage());
         error_log('Stack trace: ' . $e->getTraceAsString());
@@ -160,7 +160,7 @@ function updateStaff($id) {
         $stmt->execute([$id]);
         $staff = $stmt->fetch();
 
-        echo json_encode(['message' => 'Staff updated successfully', 'staff' => $staff]);
+        echo json_encode($staff);
     } catch (Exception $e) {
         error_log('Update staff error: ' . $e->getMessage());
         http_response_code(500);

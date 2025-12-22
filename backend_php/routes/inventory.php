@@ -233,7 +233,7 @@ function getTransfers() {
     global $pdo;
 
     try {
-        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'INVENTORY_CONTROLLER']);
+        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'INVENTORY_CONTROLLER', 'DISPENSER', 'PHARMACIST', 'STOREKEEPER']);
         $stmt = $pdo->query("SELECT * FROM stock_transfers ORDER BY date_sent DESC LIMIT 100");
         $transfers = $stmt->fetchAll();
         echo json_encode($transfers);

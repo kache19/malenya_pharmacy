@@ -382,7 +382,7 @@ export const api = {
   updateSetting: (id: string, value: any): Promise<SystemSetting> =>
     fetchJSON(`settings/${id}`, {
       method: 'PUT',
-      body: JSON.stringify({ value })
+      body: JSON.stringify({ settingValue: value })
     }),
 
   // Audit Logs

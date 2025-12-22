@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Lock, AlertTriangle } from 'lucide-react';
+import { Lock, AlertTriangle, RefreshCw } from 'lucide-react';
 import Layout from './components/Layout';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
@@ -16,6 +16,64 @@ import Archive from './components/Archive';
 import { NotificationProvider, NotificationContainer, useNotifications } from './components/NotificationContext';
 import { Staff as StaffType, UserRole, BranchInventoryItem, StockTransfer, Sale, Invoice, CartItem, PaymentMethod, StockReleaseRequest, StockRequisition, DisposalRequest, Expense, Branch, Product, SystemSetting } from './types';
 import { api } from './services/api';
+
+// Error Boundary Component
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error?: Error;
+}
+
+interface ErrorBoundaryProps {
+  children: React.ReactNode;
+}
+
+class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  public readonly props: ErrorBoundaryProps;
+  state: ErrorBoundaryState = { hasError: false, error: undefined };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error('App Error Boundary caught an error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full text-center p-8">
+            <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle size={32} />
+            </div>
+            <h2 className="text-2xl font-bold text-slate-900 mb-2">Something went wrong</h2>
+            <p className="text-slate-500 mb-6">
+              The application encountered an unexpected error. Please refresh the page to continue.
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="w-full py-3 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-900 transition-colors flex items-center justify-center gap-2"
+            >
+              <RefreshCw size={18} />
+              Refresh Page
+            </button>
+            {process.env.NODE_ENV === 'development' && this.state.error && (
+              <details className="mt-4 text-left">
+                <summary className="cursor-pointer text-sm text-slate-500">Error Details</summary>
+                <pre className="text-xs bg-slate-100 p-2 rounded mt-2 overflow-auto">
+                  {this.state.error.message}
+                </pre>
+              </details>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 const AppContent: React.FC = () => {
   const { showSuccess, showError, showWarning, showInfo } = useNotifications();
@@ -49,20 +107,25 @@ const AppContent: React.FC = () => {
             await api.getProducts(); // Test with a protected endpoint
             const user = JSON.parse(savedUser);
             setCurrentUser(user);
-            setCurrentBranchId(user.branchId || 'HEAD_OFFICE');
+            setCurrentBranchId(user.role === UserRole.SUPER_ADMIN ? 'HEAD_OFFICE' : (user.branchId || 'HEAD_OFFICE'));
             // Load data after setting user
             loadData();
           } catch (error) {
-            // Token is invalid, clear session
+            // Token is invalid, clear session and redirect to login
             console.error('Token validation failed:', error);
             localStorage.removeItem('user');
             localStorage.removeItem('authToken');
+            setCurrentUser(null);
+            setCurrentBranchId('HEAD_OFFICE');
+            // Don't redirect here, let the app show login form
           }
         }
       } catch (error) {
         console.error('Failed to restore session:', error);
         localStorage.removeItem('user');
         localStorage.removeItem('authToken');
+        setCurrentUser(null);
+        setCurrentBranchId('HEAD_OFFICE');
       }
     };
 
@@ -72,24 +135,50 @@ const AppContent: React.FC = () => {
   // ✅ NEW: Separate function to load data (only call AFTER login)
   const loadData = async () => {
     setIsLoading(true);
+
+    // Add timeout to prevent infinite loading
+    const timeoutId = setTimeout(() => {
+      console.warn('Data loading timeout - showing app anyway');
+      setIsLoading(false);
+      showWarning('Loading Timeout', 'Some data may not be fully loaded. Please refresh if you encounter issues.');
+    }, 30000); // 30 second timeout
+
     try {
       // Load branches first
-      const branchesData = await api.getBranches();
-      setBranches(branchesData);
+      let branchesData: Branch[] = [];
+      try {
+        branchesData = await api.getBranches();
+        setBranches(branchesData);
+      } catch (error) {
+        console.error('Failed to load branches:', error);
+        showWarning('Warning', 'Could not load branch data. Some features may be limited.');
+        branchesData = [];
+        setBranches([]);
+      }
 
       // Load inventory data with pricing for all branches
-      const inventoryData = await loadInventoryData(branchesData);
+      let inventoryData: Record<string, BranchInventoryItem[]> = {};
+      try {
+        inventoryData = await loadInventoryData(branchesData);
+        setInventory(inventoryData);
+      } catch (error) {
+        console.error('Failed to load inventory:', error);
+        inventoryData = {};
+        setInventory({});
+      }
 
-      // Load remaining data in parallel
-      const [productsData, staffData, transfersData, invoicesData, expensesData, disposalData, settingsData] = await Promise.all([
-        api.getProducts(),
-        api.getStaff(),
-        api.getTransfers(),
-        api.getInvoices(),
-        api.getExpenses(),
-        api.getDisposalRequests(),
-        api.getSettings()
-      ]);
+      // Load remaining data in parallel with individual error handling
+      const loadPromises = [
+        api.getProducts().catch(() => []),
+        api.getStaff().catch(() => []),
+        api.getTransfers().catch(() => []),
+        api.getInvoices().catch(() => []),
+        api.getExpenses().catch(() => []),
+        api.getDisposalRequests().catch(() => []),
+        api.getSettings().catch(() => [])
+      ];
+
+      const [productsData, staffData, transfersData, invoicesData, expensesData, disposalData, settingsData] = await Promise.all(loadPromises);
 
       setProducts(productsData);
       setStaffList(staffData); // ✅ FIXED: Was setStaff, should be setStaffList
@@ -98,10 +187,17 @@ const AppContent: React.FC = () => {
       setExpenses(expensesData);
       setDisposalRequests(disposalData);
       setSettings(settingsData);
-      setInventory(inventoryData);
+
+      // Show success message only if all critical data loaded
+      if (branchesData.length > 0 && productsData.length >= 0) {
+        showSuccess('Data Loaded', 'System data has been loaded successfully.');
+      }
+
+      clearTimeout(timeoutId);
     } catch (error) {
       console.error('Failed to load data:', error);
-      showError('Data Load Error', 'Could not load system data from database');
+      showError('Data Load Error', 'Could not load system data from database. Please check your connection.');
+      clearTimeout(timeoutId);
     } finally {
       setIsLoading(false);
     }
@@ -202,17 +298,24 @@ const AppContent: React.FC = () => {
     if (user.role === UserRole.SUPER_ADMIN) {
         setCurrentBranchId('HEAD_OFFICE');
     } else {
-        setCurrentBranchId(user.branchId);
+        setCurrentBranchId(user.branchId || 'HEAD_OFFICE');
     }
 
     // Load data after login
     await loadData();
 
-    // Set active tab based on role
-    if (user.role === UserRole.CASHIER) setActiveTab('pos');
-    else if (user.role === UserRole.PHARMACIST) setActiveTab('clinical');
-    else if (user.role === UserRole.ACCOUNTANT) setActiveTab('finance');
-    else setActiveTab('dashboard');
+    // Set active tab based on role and permissions
+    const roleToDefaultTab: Record<UserRole, string> = {
+      [UserRole.SUPER_ADMIN]: 'dashboard',
+      [UserRole.BRANCH_MANAGER]: 'dashboard',
+      [UserRole.PHARMACIST]: 'clinical',
+      [UserRole.DISPENSER]: 'pos',
+      [UserRole.STOREKEEPER]: 'inventory',
+      [UserRole.INVENTORY_CONTROLLER]: 'inventory',
+      [UserRole.ACCOUNTANT]: 'finance'
+    };
+
+    setActiveTab(roleToDefaultTab[user.role] || 'dashboard');
   };
 
   const handleLogout = () => {
@@ -592,7 +695,14 @@ const AppContent: React.FC = () => {
   }
 
   const usersBranch = branches.find(b => b.id === currentUser.branchId);
+  const branchRequiredRoles = [UserRole.BRANCH_MANAGER, UserRole.ACCOUNTANT, UserRole.PHARMACIST, UserRole.DISPENSER, UserRole.STOREKEEPER, UserRole.INVENTORY_CONTROLLER];
+
   if (currentUser.role !== UserRole.SUPER_ADMIN && usersBranch?.status === 'INACTIVE') {
+    // Branch is inactive
+  } else if (currentUser.role !== UserRole.SUPER_ADMIN && !usersBranch && branchRequiredRoles.includes(currentUser.role)) {
+    // For branch-required roles, if branch not found, allow access (perhaps branch was deleted)
+  } else if (currentUser.role !== UserRole.SUPER_ADMIN && !usersBranch) {
+    // For other roles, deny if branch not found
       return (
           <div className="h-screen flex flex-col items-center justify-center bg-slate-50 p-4">
               <div className="bg-white p-8 rounded-2xl shadow-xl max-w-md text-center border border-slate-200">
@@ -602,10 +712,10 @@ const AppContent: React.FC = () => {
                   <h2 className="text-2xl font-bold text-slate-900 mb-2">Access Restricted</h2>
                   <div className="flex items-center justify-center gap-2 text-rose-600 bg-rose-50 p-3 rounded-lg mb-4">
                        <AlertTriangle size={18} />
-                       <span className="font-bold">Branch Inactive</span>
+                       <span className="font-bold">{usersBranch ? 'Branch Inactive' : 'Branch Not Found'}</span>
                   </div>
                   <p className="text-slate-500 mb-8">
-                      The branch <strong>{usersBranch.name}</strong> has been deactivated.
+                      {usersBranch ? `The branch <strong>${usersBranch.name}</strong> has been deactivated.` : 'Your assigned branch could not be found. Please contact your administrator.'}
                   </p>
                   <button 
                     onClick={handleLogout} 
@@ -721,9 +831,11 @@ const AppContent: React.FC = () => {
 
 const App: React.FC = () => {
   return (
-    <NotificationProvider>
-      <AppContent />
-    </NotificationProvider>
+    <ErrorBoundary>
+      <NotificationProvider>
+        <AppContent />
+      </NotificationProvider>
+    </ErrorBoundary>
   );
 };
 

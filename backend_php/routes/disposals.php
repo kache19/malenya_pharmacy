@@ -25,7 +25,7 @@ function getDisposals() {
     global $pdo;
 
     try {
-        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'INVENTORY_CONTROLLER']);
+        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'INVENTORY_CONTROLLER', 'PHARMACIST', 'STOREKEEPER']);
         // For now, return empty array since disposal functionality is not yet implemented
         // TODO: Implement disposal requests table and logic
         echo json_encode([]);

@@ -90,7 +90,7 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
   const [bulkAction, setBulkAction] = useState<'status' | 'transfer' | 'role' | null>(null);
   const [bulkStatusValue, setBulkStatusValue] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
   const [bulkTransferBranch, setBulkTransferBranch] = useState<string>('');
-  const [bulkRoleValue, setBulkRoleValue] = useState<UserRole>(UserRole.CASHIER);
+  const [bulkRoleValue, setBulkRoleValue] = useState<UserRole>(UserRole.DISPENSER);
 
   // Analytics States
   const [staffActivity, setStaffActivity] = useState<AuditLog[]>([]);
@@ -99,7 +99,7 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
   // Form States
   const [newStaff, setNewStaff] = useState<Partial<StaffType>>({
     name: '',
-    role: UserRole.CASHIER,
+    role: UserRole.DISPENSER,
     branchId: currentBranchId === 'HEAD_OFFICE' ? '' : currentBranchId,
     email: '',
     phone: '',
@@ -113,22 +113,23 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
   const isHeadOffice = currentBranchId === 'HEAD_OFFICE';
   const branchName = branches.find(b => b.id === currentBranchId)?.name;
 
+  // Load staff data from API
+  const loadStaffData = async () => {
+    setIsLoading(true);
+    try {
+      const staffData = await api.getStaff();
+      setStaffList(staffData || []);
+    } catch (error) {
+      console.error('Failed to load staff data:', error);
+      // Keep prop data as fallback
+      setStaffList(propStaffList);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // Load staff data from API on mount
   React.useEffect(() => {
-    const loadStaffData = async () => {
-      setIsLoading(true);
-      try {
-        const staffData = await api.getStaff();
-        setStaffList(staffData || []);
-      } catch (error) {
-        console.error('Failed to load staff data:', error);
-        // Keep prop data as fallback
-        setStaffList(propStaffList);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     loadStaffData();
   }, [currentBranchId]); // Reload when branch changes
 
@@ -145,9 +146,9 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
   // Enhanced Filter and Sort Logic
   const filteredAndSortedStaff = useMemo(() => {
     let filtered = staffList.filter(s => {
-      const matchesSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            s.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            s.username.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesSearch = (s.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                            (s.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                            (s.username || '').toLowerCase().includes(searchTerm.toLowerCase());
       const matchesBranch = isHeadOffice ? true : s.branchId === currentBranchId;
       const matchesRoleFilter = roleFilter === 'ALL' || s.role === roleFilter;
       const matchesStatusFilter = statusFilter === 'ALL' || s.status === statusFilter;
@@ -228,7 +229,6 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
       };
 
       const createdStaff = await api.createStaff(staffData);
-      setStaffList(prev => [createdStaff, ...prev]);
 
       if (onAddStaff) {
         onAddStaff(createdStaff);
@@ -236,9 +236,12 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
 
       showSuccess('Staff Member Added', `${createdStaff.name} has been successfully added to the database.`);
       setShowAddModal(false);
+
+      // Refresh the staff list to ensure it reflects the latest data
+      await loadStaffData();
       setNewStaff({
         name: '',
-        role: UserRole.CASHIER,
+        role: UserRole.DISPENSER,
         branchId: currentBranchId === 'HEAD_OFFICE' ? '' : currentBranchId,
         email: '',
         phone: '',
@@ -257,7 +260,6 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
 
       try {
         const updatedStaff = await api.updateStaff(editingStaff.id, editingStaff);
-        setStaffList(prev => prev.map(s => s.id === editingStaff.id ? updatedStaff : s));
 
         if (onUpdateStaff) {
           onUpdateStaff(updatedStaff);
@@ -275,6 +277,9 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
 
         setShowEditModal(false);
         setEditingStaff(null);
+
+        // Refresh the staff list
+        await loadStaffData();
       } catch (error) {
         console.error('Failed to update staff:', error);
         showError('Update Failed', 'Failed to update staff member in the database. Please try again.');
@@ -294,7 +299,6 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
 
         try {
           const updatedStaff = await api.updateStaff(id, { status: newStatus });
-          setStaffList(prev => prev.map(s => s.id === id ? updatedStaff : s));
 
           if (onUpdateStaff) {
             onUpdateStaff(updatedStaff);
@@ -302,6 +306,9 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
 
           const action = newStatus === 'ACTIVE' ? 'activated' : 'deactivated';
           showSuccess('Status Updated', `${staffMember.name} has been ${action} in the database.`);
+
+          // Refresh the staff list
+          await loadStaffData();
         } catch (error) {
           console.error('Failed to update staff status:', error);
           showError('Update Failed', 'Failed to update staff status in the database. Please try again.');
@@ -537,19 +544,19 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
           'Approve stock movements'
         ]
       },
-      [UserRole.AUDITOR]: {
-        description: 'Monitor and audit system activities',
+      [UserRole.STOREKEEPER]: {
+        description: 'Handle point-of-sale operations',
         permissions: [
-          'View all audit logs',
-          'Generate compliance reports',
-          'Monitor system activity',
-          'Review transaction history',
-          'Access read-only financial data',
-          'Generate audit reports',
-          'Flag suspicious activities'
+          'Process sales transactions',
+          'Handle customer payments',
+          'Issue receipts and invoices',
+          'View product pricing',
+          'Process returns (with approval)',
+          'View basic inventory levels',
+          'Generate daily sales reports'
         ]
       },
-      [UserRole.CASHIER]: {
+      [UserRole.DISPENSER]: {
         description: 'Handle point-of-sale operations',
         permissions: [
           'Process sales transactions',

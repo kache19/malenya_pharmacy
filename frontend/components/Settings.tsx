@@ -87,6 +87,9 @@ const Settings: React.FC<SettingsProps> = ({
     logo: null as string | null
   });
 
+  // Store relative path for saving
+  const [logoPath, setLogoPath] = useState<string | null>(null);
+
   // Security settings state
   const [security, setSecurity] = useState({
     twoFactor: true,
@@ -159,6 +162,9 @@ const Settings: React.FC<SettingsProps> = ({
 
         // Update general settings from loaded data
         if (settingsData && settingsData.length > 0) {
+          const logoValue = settingsData.find((s: any) => s.settingKey === 'logo')?.settingValue;
+          const logoUrl = logoValue ? `http://localhost${logoValue}` : null;
+
           setGeneral(prev => ({
             ...prev,
             companyName: settingsData.find((s: any) => s.settingKey === 'companyName')?.settingValue || prev.companyName,
@@ -170,7 +176,10 @@ const Settings: React.FC<SettingsProps> = ({
             currency: settingsData.find((s: any) => s.settingKey === 'currency')?.settingValue || prev.currency,
             timezone: settingsData.find((s: any) => s.settingKey === 'timezone')?.settingValue || prev.timezone,
             language: settingsData.find((s: any) => s.settingKey === 'language')?.settingValue || prev.language,
+            logo: logoUrl
           }));
+
+          setLogoPath(logoValue || null);
 
           // Update security settings
           setSecurity(prev => ({
@@ -237,8 +246,10 @@ const Settings: React.FC<SettingsProps> = ({
       // Collect all settings to save
       const settingsToSave = [
         ...Object.entries(general)
-          .filter(([_, v]) => v !== null)
+          .filter(([key, v]) => v !== null && key !== 'logo')
           .map(([key, value]) => ({ category: 'general', key, value: String(value) })),
+        // Save logo separately with relative path
+        ...(logoPath ? [{ category: 'general', key: 'logo', value: logoPath }] : []),
         ...Object.entries(security)
           .filter(([key]) => key !== 'adminPassword' && key !== 'confirmAdminPassword')
           .map(([key, value]) => ({ category: 'security', key, value: String(value) })),
@@ -301,7 +312,7 @@ const Settings: React.FC<SettingsProps> = ({
     }
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -316,14 +327,57 @@ const Settings: React.FC<SettingsProps> = ({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setGeneral(prev => ({ ...prev, logo: reader.result as string }));
-    };
-    reader.onerror = () => {
-      showError('Upload Error', 'Failed to read image file.');
-    };
-    reader.readAsDataURL(file);
+    try {
+      const formData = new FormData();
+      formData.append('logo', file);
+
+      const response = await fetch('/api/settings?action=upload-logo', {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+        }
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Upload failed');
+      }
+
+      const result = await response.json();
+      setGeneral(prev => ({ ...prev, logo: result.path }));
+      setLogoPath(result.relativePath);
+
+      // Save the logo path immediately
+      try {
+        const existingSetting = settings.find(s => (s as any).settingKey === 'logo' && s.category === 'general');
+        if (existingSetting) {
+          await api.updateSetting(String(existingSetting.id), result.relativePath);
+        } else {
+          await api.createSetting({
+            id: 'logo',
+            category: 'general',
+            settingKey: 'logo',
+            settingValue: result.relativePath,
+            dataType: 'string',
+            description: 'Company logo setting'
+          });
+        }
+        // Refresh settings to ensure consistency
+        const updatedSettings = await api.getSettings();
+        setSettings(updatedSettings || []);
+        showSuccess('Logo Uploaded', 'Company logo has been uploaded and saved successfully.');
+      } catch (error) {
+        console.error('Failed to save logo setting:', error);
+        showError('Save Failed', 'Logo uploaded but failed to save settings. Please try saving manually.');
+      }
+    } catch (error) {
+      console.error('Logo upload error:', error);
+      showError('Upload Failed', error instanceof Error ? error.message : 'Failed to upload logo.');
+    }
+
+    // Reset file input
+    e.target.value = '';
   };
 
   const handleTestTra = async () => {

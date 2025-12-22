@@ -3,10 +3,10 @@ export enum UserRole {
   SUPER_ADMIN = 'SUPER_ADMIN',
   BRANCH_MANAGER = 'BRANCH_MANAGER',
   PHARMACIST = 'PHARMACIST',
-  CASHIER = 'CASHIER',
+  DISPENSER = 'DISPENSER',
+  STOREKEEPER = 'STOREKEEPER',
   INVENTORY_CONTROLLER = 'INVENTORY_CONTROLLER',
-  ACCOUNTANT = 'ACCOUNTANT',
-  AUDITOR = 'AUDITOR'
+  ACCOUNTANT = 'ACCOUNTANT'
 }
 
 export enum PaymentMethod {
@@ -20,8 +20,10 @@ export interface Branch {
   id: string;
   name: string;
   location: string;
-  manager: string;
+  manager?: string;
+  manager_id?: string;
   status: 'ACTIVE' | 'INACTIVE';
+  created_at?: string;
 }
 
 export interface Staff {
@@ -173,36 +175,6 @@ export interface DisposalRequest {
   }[];
 }
 
-// Stock Release Request (New Protocol)
-export interface StockReleaseRequest {
-  id: string;
-  branchId: string;
-  requestedBy: string;
-  date: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  items: {
-    productId: string;
-    productName: string;
-    batchNumber: string;
-    quantity: number;
-  }[];
-}
-
-// Disposal Request (Expired Stock)
-export interface DisposalRequest {
-  id: string;
-  branchId: string;
-  requestedBy: string;
-  date: string;
-  status: 'PENDING' | 'APPROVED' | 'COMPLETED';
-  items: {
-    productId: string;
-    productName: string;
-    batchNumber: string;
-    quantity: number;
-    reason: string;
-  }[];
-}
 
 // Invoicing Types
 export interface InvoicePayment {

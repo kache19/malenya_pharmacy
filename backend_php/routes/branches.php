@@ -233,7 +233,7 @@ function getBranchDetails($id) {
     global $pdo;
 
     try {
-        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'AUDITOR']);
+        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'DISPENSER', 'PHARMACIST', 'INVENTORY_CONTROLLER', 'STOREKEEPER']);
 
         $stmt = $pdo->prepare("
             SELECT b.*, s.name as manager_name, s.email as manager_email
@@ -295,7 +295,7 @@ function getBranchStaff($id) {
     global $pdo;
 
     try {
-        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'AUDITOR']);
+        authorizeRoles(['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'DISPENSER']);
         $stmt = $pdo->prepare('SELECT id, name, role, email, phone, status FROM staff WHERE branch_id = ? ORDER BY name ASC');
         $stmt->execute([$id]);
         $staff = $stmt->fetchAll();

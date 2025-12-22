@@ -47,10 +47,10 @@ const Layout: React.FC<LayoutProps> = ({
     [UserRole.SUPER_ADMIN]: ['dashboard', 'approvals', 'pos', 'inventory', 'clinical', 'finance', 'staff', 'branches', 'reports', 'archive', 'settings'],
     [UserRole.BRANCH_MANAGER]: ['dashboard', 'pos', 'inventory', 'clinical', 'finance', 'staff', 'reports', 'archive'],
     [UserRole.PHARMACIST]: ['dashboard', 'inventory', 'clinical'],
-    [UserRole.CASHIER]: ['pos', 'finance'],
+    [UserRole.DISPENSER]: ['dashboard', 'pos', 'clinical'],
+    [UserRole.STOREKEEPER]: ['dashboard', 'inventory'],
     [UserRole.INVENTORY_CONTROLLER]: ['dashboard', 'inventory', 'reports'],
-    [UserRole.ACCOUNTANT]: ['dashboard', 'finance', 'reports', 'archive'],
-    [UserRole.AUDITOR]: ['dashboard', 'reports', 'finance', 'archive']
+    [UserRole.ACCOUNTANT]: ['dashboard', 'finance', 'reports', 'archive']
   };
 
   const userPerms = currentUser ? rolePermissions[currentUser.role] : [];
@@ -70,13 +70,43 @@ const Layout: React.FC<LayoutProps> = ({
   ];
 
   const menuItems = allMenuItems.filter(item => userPerms.includes(item.id));
-  const activeBranchName = branches.find(b => b.id === currentBranchId)?.name || 'Unknown Branch';
+  const activeBranch = branches.find(b => b.id === currentBranchId);
+  const activeBranchName = activeBranch?.name || (currentBranchId === 'HEAD_OFFICE' ? 'Head Office' : `Branch ${currentBranchId}`);
   const isSuperAdmin = currentUser?.role === UserRole.SUPER_ADMIN;
 
   return (
-    <div id="app-layout" className="flex h-screen bg-slate-50 overflow-hidden">
-      {/* Sidebar for Desktop */}
-      <aside className="hidden md:flex flex-col w-64 bg-teal-900 text-white shadow-xl no-print">
+    <div id="app-layout" className="flex flex-col h-screen bg-slate-50 overflow-hidden">
+      {/* Top Header Bar for Desktop */}
+      <header className="hidden md:flex items-center justify-between px-6 py-3 bg-white border-b border-slate-200 shadow-sm no-print">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Store size={20} className="text-teal-600" />
+            <div>
+              <p className="text-sm font-semibold text-slate-800">{activeBranchName}</p>
+              <p className="text-xs text-slate-500">
+                {currentBranchId === 'HEAD_OFFICE' ? 'Head Office' : activeBranch?.location || 'Location not available'}
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="text-right">
+            <p className="text-sm font-medium text-slate-800">{currentUser?.name}</p>
+            <p className="text-xs text-slate-500 capitalize">{currentUser?.role.replace('_', ' ').toLowerCase()}</p>
+          </div>
+          <div className="w-8 h-8 rounded-full bg-teal-600 flex items-center justify-center font-bold text-white uppercase">
+            {currentUser?.name.charAt(0)}
+          </div>
+          <button onClick={onLogout} className="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors" title="Logout">
+            <LogOut size={18} />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Area with Sidebar */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Sidebar for Desktop */}
+        <aside className="hidden md:flex flex-col w-64 bg-teal-900 text-white shadow-xl no-print">
         <div className="p-6 border-b border-teal-800">
           <h1 className="text-2xl font-bold tracking-tight">PMS<span className="text-teal-400">.</span></h1>
           <p className="text-xs text-teal-300 mt-1">Pharmacy Management</p>
@@ -135,24 +165,11 @@ const Layout: React.FC<LayoutProps> = ({
           ))}
         </nav>
 
-        <div className="p-4 border-t border-teal-800">
-          <div className="flex items-center gap-3 px-4 py-2 text-teal-100">
-            <div className="w-8 h-8 rounded-full bg-teal-600 flex items-center justify-center font-bold uppercase">
-              {currentUser?.name.charAt(0)}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{currentUser?.name}</p>
-              <p className="text-xs text-teal-400 truncate capitalize">{currentUser?.role.replace('_', ' ').toLowerCase()}</p>
-            </div>
-            <button onClick={onLogout} title="Logout">
-                <LogOut size={18} className="cursor-pointer hover:text-white" />
-            </button>
-          </div>
-        </div>
+        {/* User info removed from sidebar - now in top header */}
       </aside>
 
-      {/* Mobile Header & Overlay */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      {/* Mobile Header & Main Content */}
+      <div className="flex-1 flex flex-col overflow-hidden md:flex-1">
         <header className="md:hidden flex items-center justify-between p-4 bg-teal-900 text-white shadow-md z-20 no-print">
           <div>
             <h1 className="text-xl font-bold">PMS</h1>
@@ -231,6 +248,7 @@ const Layout: React.FC<LayoutProps> = ({
             {children}
           </div>
         </main>
+      </div>
       </div>
     </div>
   );

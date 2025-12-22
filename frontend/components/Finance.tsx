@@ -148,7 +148,7 @@ const Finance: React.FC<FinanceProps> = ({ currentBranchId, invoices: propInvoic
 
   const canViewExpenseDetails = () => {
     if (!currentUser) return false;
-    return [UserRole.SUPER_ADMIN, UserRole.ACCOUNTANT, UserRole.BRANCH_MANAGER, UserRole.AUDITOR].includes(currentUser.role);
+    return [UserRole.SUPER_ADMIN, UserRole.ACCOUNTANT, UserRole.BRANCH_MANAGER].includes(currentUser.role);
   };
 
   // DYNAMIC CALCULATIONS
