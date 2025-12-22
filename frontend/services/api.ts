@@ -15,7 +15,7 @@ import {
   PaymentMethod
 } from '../types';
 
-const API_URL = '/api/';
+const API_URL = '/backend_php/index.php/api/';
 const REQUEST_TIMEOUT = 30000; // 30 seconds
 
 /**
