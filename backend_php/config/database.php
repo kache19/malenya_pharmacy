@@ -3,7 +3,7 @@
 $host = 'localhost'; // Strictly localhost - no external connections
 $dbname = getenv('DB_NAME') ?: 'malenyap_pharma';
 $user = getenv('DB_USER') ?: 'malenyap_pharma';
-$password = getenv('DB_PASSWORD') ?: '@200r320KK';
+$password = getenv('DB_PASSWORD') ?: 'malenya2025';
 $port = 3306; // Standard MySQL port
 
 try {
