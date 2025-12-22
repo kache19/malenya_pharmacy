@@ -1,8 +1,8 @@
 <?php
 // Database configuration - LOCALHOST ONLY
 $host = 'localhost'; // Strictly localhost - no external connections
-$dbname = getenv('DB_NAME') ?: 'rodlineh_pharma';
-$user = getenv('DB_USER') ?: 'rodlineh_pharma';
+$dbname = getenv('DB_NAME') ?: 'malenyap_pharma';
+$user = getenv('DB_USER') ?: 'malenyap_pharma';
 $password = getenv('DB_PASSWORD') ?: '@200r320KK';
 $port = 3306; // Standard MySQL port
 
