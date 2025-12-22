@@ -64,14 +64,14 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
   const checkEmailDuplicate = (email: string, excludeId?: string) => {
     return staffList.some(staff =>
       (!excludeId || staff.id !== excludeId) &&
-      staff.email.toLowerCase() === email.toLowerCase()
+      staff.email && staff.email.toLowerCase() === email.toLowerCase()
     );
   };
 
   const checkUsernameDuplicate = (username: string, excludeId?: string) => {
     return staffList.some(staff =>
       (!excludeId || staff.id !== excludeId) &&
-      staff.username.toLowerCase() === username.toLowerCase()
+      staff.username && staff.username.toLowerCase() === username.toLowerCase()
     );
   };
 
