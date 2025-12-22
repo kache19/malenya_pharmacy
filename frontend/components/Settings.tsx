@@ -163,7 +163,7 @@ const Settings: React.FC<SettingsProps> = ({
         // Update general settings from loaded data
         if (settingsData && settingsData.length > 0) {
           const logoValue = settingsData.find((s: any) => s.settingKey === 'logo')?.settingValue;
-          const logoUrl = logoValue ? `http://localhost${logoValue}` : null;
+          const logoUrl = logoValue ? `https://malenyapharmacy.com${logoValue}` : null;
 
           setGeneral(prev => ({
             ...prev,
