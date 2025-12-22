@@ -251,7 +251,8 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
       });
     } catch (error) {
       console.error('Failed to create staff:', error);
-      showError('Failed to Add Staff', 'There was an error saving the staff member to the database. Please try again.');
+    //   showError('Failed to Add Staff', 'There was an error saving the staff member to the database. Please try again.');
+    // }
     }
   };
 
