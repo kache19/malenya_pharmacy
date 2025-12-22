@@ -115,21 +115,16 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
 
   // Load staff data from API
   const loadStaffData = async () => {
-    console.log('loadStaffData called');
     setIsLoading(true);
     try {
-      console.log('Calling api.getStaff');
       const staffData = await api.getStaff();
-      console.log('api.getStaff succeeded, data length:', staffData?.length);
       setStaffList(staffData || []);
     } catch (error) {
       console.error('Failed to load staff data:', error);
-      console.log('api.getStaff failed, falling back to prop data');
       // Keep prop data as fallback
       setStaffList(propStaffList);
     } finally {
       setIsLoading(false);
-      console.log('loadStaffData finished');
     }
   };
 
@@ -210,20 +205,16 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
   }, [staffList, searchTerm, roleFilter, statusFilter, branchFilter, dateRangeFilter, sortBy, sortOrder, isHeadOffice, currentBranchId]);
 
   const handleAddStaff = async () => {
-    console.log('handleAddStaff called');
     if(!newStaff.name || !newStaff.email || !newStaff.username || !newStaff.password) {
-        console.log('Validation failed: missing fields');
         showError('Missing Information', 'Please fill in all required fields.');
         return;
     }
 
     if(newStaff.password!.length < 6) {
-        console.log('Validation failed: password too short');
         showError('Invalid Password', 'Password must be at least 6 characters long.');
         return;
     }
 
-    console.log('Validation passed, preparing staffData');
     try {
       const staffData: Partial<StaffType> = {
         id: `ST-${Date.now()}`,
@@ -237,9 +228,7 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
         password: newStaff.password!
       };
 
-      console.log('Calling api.createStaff with data:', staffData);
       const createdStaff = await api.createStaff(staffData);
-      console.log('api.createStaff succeeded:', createdStaff);
 
       if (onAddStaff) {
         onAddStaff(createdStaff);
@@ -249,9 +238,7 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
       setShowAddModal(false);
 
       // Refresh the staff list to ensure it reflects the latest data
-      console.log('Calling loadStaffData');
       await loadStaffData();
-      console.log('loadStaffData completed');
       setNewStaff({
         name: '',
         role: UserRole.DISPENSER,
@@ -264,7 +251,6 @@ const Staff: React.FC<StaffProps> = ({ currentBranchId, branches, staffList: pro
       });
     } catch (error) {
       console.error('Failed to create staff:', error);
-      console.log('API call failed, showing error notification');
       showError('Failed to Add Staff', 'There was an error saving the staff member to the database. Please try again.');
     }
   };

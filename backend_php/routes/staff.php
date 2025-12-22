@@ -108,10 +108,17 @@ function createStaff() {
         $stmt->execute([$id, $name, $role, $branchIdValue, $email, $phone, $status, $username, $hashedPassword]);
         error_log('Staff inserted successfully');
 
-        // Get the inserted staff data
-        $stmt = $pdo->prepare('SELECT id, name, role, branch_id as branchId, email, phone, status, username FROM staff WHERE id = ?');
-        $stmt->execute([$id]);
-        $staff = $stmt->fetch();
+        // Return the inserted staff data
+        $staff = [
+            'id' => $id,
+            'name' => $name,
+            'role' => $role,
+            'branchId' => $branchIdValue,
+            'email' => $email,
+            'phone' => $phone,
+            'status' => $status,
+            'username' => $username
+        ];
 
         error_log('Staff creation completed');
         echo json_encode($staff);
